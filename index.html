@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Doctor Strange</title>
+  <!-- CDN de p5.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: #000;
+      color: #fff;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    header {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    h1 { font-size: 18px; margin: 0; }
+    p { margin: 0; opacity: 0.8; font-size: 13px }
+
+    /* Contenedor para el canvas */
+    #sketch-holder {
+      width: 100%;
+      max-width: 900px;
+      height: 500px;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 6px 28px rgba(0,0,0,0.6);
+    }
+
+    /* Asegura que el canvas ocupe el contenedor */
+    #sketch-holder canvas { display: block; }
+
+    footer { font-size: 12px; opacity: 0.7 }
+
+    @media (max-width: 520px) {
+      #sketch-holder { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Doctor Strange</h1>
+  </header>
+
+  <div id="sketch-holder"></div>
+
+  <footer>Presiona F12 si quieres abrir la consola.</footer>
+
+  <!-- Aquí va todo el código JS del sketch -->
+  <script>
+    // -- Código del sketch (pégal o modifica si quieres separar en archivo externo) --
+
+    const createParticleSystem = (location) => {
+      const origin = location.copy();
+      const particles = [];
+
+      const addParticle = velocity => {
+        const rand = random(0, 1);
+        if (rand <= 0.3) {
+          particles.push(createSparkParticle(origin, velocity.copy()));
+        } else {
+          particles.push(createParticle(origin, velocity.copy()));
+        }
+      };
+
+      const applyForce = force => {
+        particles.forEach(particle => {
+          particle.applyForce(force);
+        });
+      };
+
+      const run = () => {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const particle = particles[i];
+          particle.move();
+          particle.draw();
+          if (particle.isDead()) {
+            particles.splice(i, 1);
+          }
+        }
+      };
+
+      return {
+        origin,
+        addParticle,
+        run,
+        applyForce
+      };
+    };
+
+    const createSparkParticle = (locationP, velocity) => {
+      const particle = createParticle(locationP, velocity);
+      let fade = 255;
+
+      const draw = () => {
+        colorMode(HSB);
+        stroke(16, 62, 100, fade);
+
+        const arrow = velocity.copy().normalize().mult(random(2, 4));
+        const direction = p5.Vector.add(particle.location, arrow);
+
+        line(particle.location.x, particle.location.y, direction.x, direction.y);
+      };
+
+      const move = () => {
+        particle.applyForce(createVector(random(-0.2, 0.2), random(-0.4, -0.1)));
+
+        particle.velocity.add(particle.acc);
+        particle.location.add(particle.velocity.copy().normalize().mult(random(2, 4)));
+        particle.acc.mult(0);
+
+        fade -= 5;
+      };
+
+      return {
+        ...particle,
+        draw,
+        move
+      };
+    };
+
+    const createParticle = (locationP, velocity) => {
+      const acc = createVector(0, 0);
+      const location = locationP.copy();
+
+      let fade = 255;
+      const fadeMinus = randomGaussian(15, 2);
+
+      let ligther = 100;
+      let situate = 62;
+
+      const draw = () => {
+        colorMode(HSB);
+        stroke(16, constrain(situate, 62, 92), constrain(ligther, 60, 100), fade);
+
+        const arrow = velocity.copy().mult(2);
+        const direction = p5.Vector.add(location, arrow);
+
+        line(location.x, location.y, direction.x, direction.y);
+      };
+
+      const move = () => {
+        velocity.add(acc);
+        location.add(velocity.copy().div(map(velocity.mag(), 18, 0, 5, 1)));
+        acc.mult(0);
+
+        fade -= fadeMinus;
+        ligther -= 8;
+        situate += 8;
+      };
+
+      const applyForce = force => {
+        acc.add(force);
+      };
+
+      const isDead = () => {
+        return (fade < 0 ||
+          location.x < 0 ||
+          location.x > width ||
+          location.y > height);
+      };
+
+      return {
+        draw,
+        move,
+        applyForce,
+        isDead,
+        velocity,
+        location,
+        acc
+      };
+    };
+
+    const createMover = () => {
+      const location = createVector(350, 250);
+      const velocity = createVector(0, 0);
+      const acc = createVector(0, 0);
+
+      let angle = 0;
+      let angleVelocity = 0;
+      let angleAcc = 0;
+
+      const particleSystems = Array.from({ length: 9 }, () =>
+        createParticleSystem(location)
+      );
+
+      const getGotoVector = angle => {
+        const radius = map(angleVelocity, 0, 0.3, 0, 100);
+        return createVector(
+          location.x + radius * cos(angle),
+          location.y + radius * sin(angle)
+        );
+      };
+
+      const draw = () => {
+        particleSystems.forEach(ps => ps.run());
+      };
+
+      const renderParticleSystem = () => {
+        particleSystems.forEach(ps => {
+          const goToVector = getGotoVector(angle - random(0, TWO_PI));
+
+          const perpendicular = createVector(
+            goToVector.y - location.y,
+            (goToVector.x - location.x) * -1
+          );
+
+          perpendicular.normalize();
+          perpendicular.mult(angleVelocity * 70);
+
+          ps.origin.set(goToVector);
+          ps.addParticle(perpendicular);
+
+          const gravity = createVector(0, 0.3);
+          ps.applyForce(gravity);
+        });
+      };
+
+      const move = () => {
+        angleAcc = 0.001;
+        angleVelocity = constrain(angleVelocity + angleAcc, 0, 0.32);
+
+        angle += angleVelocity;
+        angleAcc = 0;
+
+        renderParticleSystem();
+      };
+
+      return {
+        draw,
+        move
+      };
+    };
+
+    let mover;
+
+    function setup() {
+      const holder = document.getElementById('sketch-holder');
+      const canvas = createCanvas(700, 500);
+      canvas.parent(holder);
+      mover = createMover();
+
+      // Opcional: ajustar el factor de pixelDensity para pantallas Retina
+      pixelDensity(1);
+    }
+
+    function draw() {
+      background(0);
+      mover.move();
+      mover.draw();
+    }
+
+    // --- atajos de interacción opcionales ---
+    function mousePressed() {
+      // al hacer clic crea una ráfaga enfocada hacia la posición del ratón
+      const dir = createVector(mouseX - width / 2, mouseY - height / 2).normalize().mult(6);
+      // crea partículas en todos los sistemas para notar la interacción
+      if (typeof mover !== 'undefined') {
+        for (let i = 0; i < 9; i++) {
+          // forzamos una ráfaga
+          mover.move();
+        }
+      }
+    }
+  </script>
+</body>
+</html>
+
